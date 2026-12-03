@@ -28,7 +28,7 @@ SnowConditions = namedtuple("SnowConditions", "snowLevel snowinResort snowQualit
 stations = {
     "Andermatt": "andermatt-oberalp-sedrun-111",
     "Engelberg": "engelberg-titlis-73",
-    "Hoch-Ybrig": "och-ybrig-26",
+    "Hoch-Ybrig": "oberiberg-ybrig-287",
     "Wengen": "wengen-jungfrau-ski-region-91",
     "Laax": "flims-laax-falera-67",
     "Verbier": "verbier-132",
