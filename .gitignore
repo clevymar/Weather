@@ -1,3 +1,6 @@
 *.pyc
 /*.pyc
 .venv
+*.log
+example_*.py
+requirements.txt

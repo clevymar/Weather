@@ -7,9 +7,11 @@ requires-python = ">=3.10"
 dependencies = [
     "loguru>=0.7.3",
     "pandas>=2.2.3",
+    "plotly>=6.3.0",
     "requests>=2.32.3",
     "selenium>=4.27.1",
     "yagmail>=0.15.293",
+    "yfinance>=0.2.65",
 ]
 
 [dependency-groups]

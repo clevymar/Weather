@@ -1,3 +1,8 @@
+"""Scrape snow reports for a few Swiss ski resorts (myswitzerland.com) and email a summary.
+
+Each station is retried up to MAX_TRIES times; stations that still fail are listed in the email as not scraped.
+"""
+
 # %%
 import time
 import datetime
@@ -28,6 +33,9 @@ stations = {
     "Laax": "flims-laax-falera-67",
     "Verbier": "verbier-132",
 }
+
+MAX_TRIES = 3
+FAILED_MSG = f"Could not be scraped after {MAX_TRIES} tries"
 
 COOKIE_ID = "onetrust-accept-btn-handler"
 BUTTON_XPATH = "/html/body/div[1]/div[1]/div[2]/div/div/div[1]/div[5]/div[2]/div/div[1]/div/article[1]/div/div/div[1]/button"
@@ -80,6 +88,9 @@ def text_body(dictAll):
     for key, item in dictAll.items():
         # print(f"\n\n**********   {key}")
         body += f"\n\n**********   {key}\n"
+        if item is None:
+            body += FAILED_MSG + "\n"
+            continue
         snowCond = item["snow conditions"]
         to_print = [f"{name}: {getattr(snowCond, name)}" for name in snowCond._fields]
         body += f"Snow conditions: {'; '.join(to_print)}" + "\n"
@@ -104,6 +115,9 @@ def html_body(dictAll):
         """
     for key, item in dictAll.items():
         html += f"\n\n<h2>{key}</h2>\n"
+        if item is None:
+            html += f'<p style="color: red;"><b>{FAILED_MSG}</b></p>'
+            continue
         snowCond = item["snow conditions"]
         to_print = [f'{name}: <span style="color: red;">{getattr(snowCond, name)} </span>' for name in snowCond._fields]
         html += f"<p><b>Snow conditions:</b> {'; '.join(to_print)}</p>"
@@ -138,28 +152,32 @@ if __name__ == "__main__":
             t0 = time.perf_counter()
             logger.info(f"Processing for {station}")
             url = URL_ROOT + url_end + "/"
-            try:
-                driver.get(url)
-                # get rid of cookies
-                if not hasCookieBeenClicked:
-                    cookieButton = WebDriverWait(driver, 5).until(EC.element_to_be_clickable((By.ID, COOKIE_ID)))
-                    if cookieButton:
-                        cookieButton.click()
-                        logger.info("Cookie button clicked")
-                        hasCookieBeenClicked = True
-                # driver.execute_script("window.scrollTo(100,document.body.scrollHeight);")
-                accordion = WebDriverWait(driver, 20).until(EC.element_to_be_clickable((By.XPATH, BUTTON_XPATH)))
-                driver.execute_script("arguments[0].scrollIntoView();", accordion)
-                accordion.click()
-                if accordion.get_attribute("aria-expanded") == "false":
+            dictAll[station] = None  # stays None if all tries fail
+            for attempt in range(1, MAX_TRIES + 1):
+                try:
+                    driver.get(url)
+                    # get rid of cookies
+                    if not hasCookieBeenClicked:
+                        cookieButton = WebDriverWait(driver, 5).until(EC.element_to_be_clickable((By.ID, COOKIE_ID)))
+                        if cookieButton:
+                            cookieButton.click()
+                            logger.info("Cookie button clicked")
+                            hasCookieBeenClicked = True
+                    # driver.execute_script("window.scrollTo(100,document.body.scrollHeight);")
+                    accordion = WebDriverWait(driver, 20).until(EC.element_to_be_clickable((By.XPATH, BUTTON_XPATH)))
+                    driver.execute_script("arguments[0].scrollIntoView();", accordion)
                     accordion.click()
-                time.sleep(1)
-                dictAll[station] = return_info(driver)
-                logger.success(f"{station} processed in {time.perf_counter()-t0:.0f} seconds")
-            except TimeoutException:
-                logger.error(f"Timeout getting accordion button for {station}")
-            except Exception as e:
-                logger.exception(f"Error processing {station}: {e}")
+                    if accordion.get_attribute("aria-expanded") == "false":
+                        accordion.click()
+                    time.sleep(1)
+                    dictAll[station] = return_info(driver)
+                    logger.success(f"{station} processed in {time.perf_counter()-t0:.0f} seconds (try {attempt})")
+                    break
+                except TimeoutException:
+                    logger.error(f"Timeout getting accordion button for {station} (try {attempt}/{MAX_TRIES})")
+                except Exception as e:
+                    logger.exception(f"Error processing {station} (try {attempt}/{MAX_TRIES}): {e}")
+                time.sleep(5)  # short pause before retrying
     finally:
         driver.quit()
     body = html_body(dictAll)

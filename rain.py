@@ -1,10 +1,13 @@
 import requests
 import json
-import pandas as pd
-
 import os
 from os import path
 import sys
+
+import pandas as pd
+from loguru import logger
+
+logger.info('Starting rain.py script')
 
 if os.environ.get("HOMEPATH") == "\\Users\\clevy":
     LOCATION = "LOCAL"
@@ -33,10 +36,12 @@ LON = 8.446700
 URL_ROOT = "https://api.openweathermap.org/data/3.0/onecall"
 API_KEY = "3a9a7363411e09de7cb64f4d7bffb498"
 
+logger.info('Sending request to OpenWeatherMap API')
 weather_params = {"lat": LAT, "lon": LON, "appid": API_KEY}
-
 response = requests.get(URL_ROOT, params=weather_params)
 response.raise_for_status()
+
+logger.info('Processing weather data')
 fulldata = response.json()
 data = fulldata["hourly"][:16]
 df = pd.DataFrame(data)
@@ -52,6 +57,7 @@ df["dew_point"] = df["dew_point"].apply(lambda x: int(x - 273))
 output = df[["temp", "feels_like", "dew_point", "pressure", "wind_speed", "weather_description"]]
 output.index += runTime
 output.index.rename("Hour", inplace=True)
+logger.success('Weather data processed successfully')
 print(output)
 minCode = df["weather_id"].min()
 willRain = minCode < 700
@@ -61,4 +67,4 @@ if willRain:
 
 printTable = email_CLM.nice_table(output, title=title, color_border="black", min_width=100, min_chars=6, digits=1, comma=False)
 email_CLM.send_cyril_andrea(title, printTable)
-print("EMail sent")
+logger.success("EMail sent")
